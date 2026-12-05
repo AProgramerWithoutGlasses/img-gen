@@ -110,6 +110,10 @@ try {
     for (const key of ['left', 'top', 'width', 'height'])
       expect(after[index][key], `Returned image must keep slot ${index + 1} ${key}`).toBeCloseTo(rect[key], 1);
   });
+  const unchangedColumns = (before, after) => before.forEach((rect, index) => {
+    for (const key of ['left', 'width'])
+      expect(after[index][key], `Slot ${index + 1} ${key} must not move horizontally`).toBeCloseTo(rect[key], 1);
+  });
   const seconds = async card => Number((await card.locator('.result-generation-number').innerText()).match(/(\d+)\s*秒/)?.[1]);
   const acceptState = async change => {
     const response = page.waitForResponse(item => new URL(item.url()).pathname === '/api/studio/state');
@@ -148,8 +152,8 @@ try {
   await expect(first.locator('.result-select-control input[type="checkbox"]')).toHaveCount(0);
   await expect(first).toContainText('正在载入');
   await page.waitForTimeout(250); // Let any unintended layout transition settle.
-  unchangedFrames(initialFrames, await readFrames());
-  results.push({ name: 'server-success-awaits-image-decode-with-stable-four-slot-layout' });
+  unchangedColumns(initialFrames, await readFrames());
+  results.push({ name: 'server-success-awaits-image-decode-with-stable-columns' });
 
   // Observe decode, then sample actual wall-clock frames. A fake clock or
   // animation-disabled screenshot would conceal the brief-fade regression.
@@ -234,7 +238,11 @@ try {
   await expect(first.locator('img')).toHaveCSS('filter', 'none');
   await expect(first.locator('img')).toHaveCSS('opacity', '1');
   await expect(first.locator('img')).toHaveCSS('object-fit', 'contain');
-  unchangedFrames(initialFrames, await readFrames());
+  // Cards follow each image's own aspect ratio, so the returned slot legitimately
+  // grows once. What must hold is that the reveal itself never keeps resizing.
+  const settledFrames = await readFrames();
+  await page.waitForTimeout(250);
+  unchangedFrames(settledFrames, await readFrames());
   await page.evaluate(() => window.stopWorkbenchMotionCapture());
   await screenshot('motion-ready', first);
   await screenshot('first-image-revealed-light');
@@ -293,7 +301,7 @@ try {
 
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('.nav-item').first()).toHaveCSS('color', 'rgb(242, 242, 242)');
+  await expect(page.locator('.nav-item').first()).toHaveCSS('color', 'rgb(250, 250, 250)');
   await page.mouse.move(0, 0);
   await screenshot('partial-success-dark');
   // A narrow result uses one overflow menu; its core actions remain reachable.
@@ -315,7 +323,9 @@ try {
   results.push({ name: 'compact-result-menu-keeps-edit-folder-download' });
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(origin + '/#/settings/appearance');
+  await page.getByRole('button', { name: '浅色', exact: true }).click();
+  await page.getByRole('button', { name: '返回创作', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.getByRole('button', { name: '展开侧栏', exact: true }).click();
   const sidebar = page.getByRole('complementary', { name: '工作空间导航', exact: true });

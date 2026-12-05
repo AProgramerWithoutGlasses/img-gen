@@ -74,10 +74,12 @@ try {
   await shot('02-six-attachments');
   await creation.getByRole('textbox', { name: '提示词', exact: true }).fill('six-inputs browser');
   await creation.getByRole('button', { name: '生成', exact: true }).click();
-  await expect(creation.getByTestId('generation-turn')).toHaveCount(1);
-  await expect(creation.getByTestId('generation-turn')).toHaveAttribute('data-generation-id', /\S+/);
-  if (before) await expect(creation.getByTestId('generation-turn')).not.toHaveAttribute('data-generation-id', before);
-  await expect(creation.locator('.workbench-prompt')).toHaveText('six-inputs browser');
+  const turns = creation.getByTestId('generation-turn');
+  await expect(turns).toHaveCount(before ? 2 : 1);
+  const newest = turns.last();
+  await expect(newest).toHaveAttribute('data-generation-id', /\S+/);
+  if (before) await expect(newest).not.toHaveAttribute('data-generation-id', before);
+  await expect(newest.locator('.workbench-prompt')).toHaveText('six-inputs browser');
   await expect(creation.locator('.attachment-row')).toHaveCount(0);
   const result = creation.getByTestId('generation-turn').filter({ hasText: 'six-inputs browser' });
   await expect(result.locator('.result-open img')).toHaveCount(1, { timeout: 15000 });

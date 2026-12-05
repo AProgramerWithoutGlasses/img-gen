@@ -178,44 +178,44 @@ function ResultSlot({ image, collection, job, index, output, active, busy, revea
     style={{ width, height, left, top, "--result-reveal-progress": presentation / 100,
       "--result-reveal-exit-duration": `${revealExitMs}ms` } as CSSProperties}
   >
-    <div className="result-backdrop" aria-hidden="true" />
-    {image && <button className={`result-open${isReady ? " is-ready" : ""}`}
-      onClick={() => selecting ? onToggle(image.id) : onPreview(image, collection)}
-      aria-label={selecting ? `${selected ? "取消选择" : "选择"}第 ${index + 1} 张图片` : `查看${image.name}`} disabled={!isReady}>
-      <RenditionImage source={image} alt={image.name} width={image.width} height={image.height}
-        displayWidth={width} displayHeight={height} fit="contain" decoding="async" draggable={!selecting && isReady}
-        onLoad={event => { void loaded(event); }}
-        onError={() => { decodeVersion.current++; stopReveal(); setPhase("failed"); }}
-        onDragStart={event => {
-          if (selecting || !isReady) { event.preventDefault(); return; }
-          event.dataTransfer.setData(imageDragType, image.id);
-          event.dataTransfer.effectAllowed = "copy";
-        }} />
-    </button>}
-    {!isReady && <div className={`result-generation-layer result-slot-placeholder${phase === "finishing" ? " is-leaving" : ""}`}>
-      {unavailable ? <div className="result-generation-meta"><span>{output?.imageState === "trashed" ? "已移入回收站" : "图片已彻底删除"}</span></div> : failed || resourceFailed ? <div className="result-generation-meta result-generation-error" role="alert">
-        <span>{failed ? "生成失败" : "图片暂时无法加载"}</span>
-        {failed && <button onClick={onError}>查看错误</button>}
-      </div> : <>
-        <div className="result-generation-meta">
-          <span>{progressLabel}</span>
-          {showProgress && !queued && (hasDecoded || elapsed !== undefined) && <span className="result-generation-number">
-            {hasDecoded ? `${Math.floor(presentation)}%` : ""}{elapsed !== undefined ? `${hasDecoded ? " · " : ""}${Math.floor(elapsed / 1000)}秒` : ""}
-          </span>}
-        </div>
-        {showProgress && <div className={`result-progress-track ${hasDecoded ? phase === "finishing" ? "is-complete" : "is-presenting" : queued ? "is-queued" : "is-active"}`}
-          role="progressbar" aria-label={`第 ${index + 1} 张生成进度`} aria-valuetext={progressLabel}
-          aria-valuemin={0} aria-valuemax={100} aria-valuenow={hasDecoded ? Math.floor(presentation) : undefined}>
-          <span style={hasDecoded ? { width: `${presentation}%` } : { animationDelay: `${index * -.23}s` }} />
-        </div>}
-      </>}
-    </div>}
-    {image && isReady && <ImageSelectionControl selected={selected} onToggle={() => onToggle(image.id)} label={`选择第 ${index + 1} 张图片`} disabled={busy} />}
+    <div className="result-media" style={{ height }}>
+      <div className="result-backdrop" aria-hidden="true" />
+      {image && <button className={`result-open${isReady ? " is-ready" : ""}`}
+        onClick={() => selecting ? onToggle(image.id) : onPreview(image, collection)}
+        aria-label={selecting ? `${selected ? "取消选择" : "选择"}第 ${index + 1} 张图片` : `查看${image.name}`} disabled={!isReady}>
+        <RenditionImage source={image} alt={image.name} width={image.width} height={image.height}
+          displayWidth={width} displayHeight={height} fit="contain" decoding="async" draggable={!selecting && isReady}
+          onLoad={event => { void loaded(event); }}
+          onError={() => { decodeVersion.current++; stopReveal(); setPhase("failed"); }}
+          onDragStart={event => {
+            if (selecting || !isReady) { event.preventDefault(); return; }
+            event.dataTransfer.setData(imageDragType, image.id);
+            event.dataTransfer.effectAllowed = "copy";
+          }} />
+      </button>}
+      {!isReady && <div className={`result-generation-layer result-slot-placeholder${phase === "finishing" ? " is-leaving" : ""}`}>
+        {unavailable ? <div className="result-generation-meta"><span>{output?.imageState === "trashed" ? "已移入回收站" : "图片已彻底删除"}</span></div> : failed || resourceFailed ? <div className="result-generation-meta result-generation-error" role="alert">
+          <span>{failed ? "生成失败" : "图片暂时无法加载"}</span>
+          {failed && <button onClick={onError}>查看错误</button>}
+        </div> : <>
+          <div className="result-generation-meta">
+            <span>{progressLabel}</span>
+            {showProgress && !queued && (hasDecoded || elapsed !== undefined) && <span className="result-generation-number">
+              {hasDecoded ? `${Math.floor(presentation)}%` : ""}{elapsed !== undefined ? `${hasDecoded ? " · " : ""}${Math.floor(elapsed / 1000)}秒` : ""}
+            </span>}
+          </div>
+          {showProgress && <div className={`result-progress-track ${hasDecoded ? phase === "finishing" ? "is-complete" : "is-presenting" : queued ? "is-queued" : "is-active"}`}
+            role="progressbar" aria-label={`第 ${index + 1} 张生成进度`} aria-valuetext={progressLabel}
+            aria-valuemin={0} aria-valuemax={100} aria-valuenow={hasDecoded ? Math.floor(presentation) : undefined}>
+            <span style={hasDecoded ? { width: `${presentation}%` } : { animationDelay: `${index * -.23}s` }} />
+          </div>}
+        </>}
+      </div>}
+      {image && isReady && <ImageSelectionControl selected={selected} onToggle={() => onToggle(image.id)} label={`选择第 ${index + 1} 张图片`} disabled={busy} />}
+    </div>
     {image && isReady && <ImageCardActions image={image} compact={compact} active={active} selecting={selecting}
       onEdit={() => onEdit([image])} onFolder={() => onFolder([image.id])} onDownload={() => downloadImage(image)}
-      editDisabled={busy} onTrash={() => onTrash([image.id])} />}
-
-  </div>;
+      editDisabled={busy} onTrash={() => onTrash([image.id])} />}</div>;
 }
 
 export default function ResultStage({ job, images, active, busy, onPreview, onEdit, onFolder, onRestore, onTrash }: Props) {
@@ -224,6 +224,12 @@ export default function ResultStage({ job, images, active, busy, onPreview, onEd
   const liveBatch = useRef(job.status === "processing");
   if (job.status === "processing") liveBatch.current = true;
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const [viewportHeight, setViewportHeight] = useState(() => window.innerHeight);
+  useEffect(() => {
+    const update = () => setViewportHeight(window.innerHeight);
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
   const [details, setDetails] = useState<"prompt" | "error" | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [readyIds, setReadyIds] = useState<string[]>([]);
@@ -252,11 +258,42 @@ export default function ResultStage({ job, images, active, busy, onPreview, onEd
     return first ? first.width / first.height : requestedRatio(job.options.ratio, job.attachments[0]);
   });
   const count = Math.max(1, Math.min(4, Math.trunc(job.options.count) || 1));
-  const layout = resultLayout(count, ratio, size.width, size.height, previousColumns.current);
+  const layout = resultLayout(count, ratio, size.width, viewportHeight);
   if (layout) previousColumns.current = layout.columns;
   const slots = Array.from({ length: count }, (_, outputIndex) => ordered.find(image => image.outputIndex === outputIndex));
+  // 每张图按自身比例显示，但同一排的卡片高度统一；宽度按比例分配并居中。
+  const cardRatios = slots.map(image => image && image.width > 0 && image.height > 0
+    ? image.width / image.height : ratio);
+  const cardHeights: number[] = [];
+  const cardWidths: number[] = [];
+  const cardLefts: number[] = [];
+  const rowTops: number[] = [];
+  let stageHeight = 0;
+  if (layout) {
+    for (let row = 0; row < layout.rows; row += 1) {
+      const start = row * layout.columns;
+      const ratios = cardRatios.slice(start, Math.min(count, start + layout.columns));
+      const totalRatio = ratios.reduce((sum, value) => sum + value, 0) || 1;
+      const available = Math.max(0, size.width - layout.gap * (ratios.length - 1));
+      let height = layout.imageHeight;
+      if (totalRatio * height > available) height = available / totalRatio;
+      const rowWidth = totalRatio * height + layout.gap * (ratios.length - 1);
+      let left = (size.width - rowWidth) / 2;
+      rowTops[row] = stageHeight;
+      ratios.forEach((value, column) => {
+        cardHeights[start + column] = height;
+        cardWidths[start + column] = value * height;
+        cardLefts[start + column] = left;
+        left += value * height + layout.gap;
+      });
+      stageHeight += height + (row < layout.rows - 1 ? layout.gap : 0);
+    }
+  }
   const model = MODELS.find(item => item.id === job.options.modelId)?.name ?? job.options.modelId;
   const detail = [model, job.options.resolution, job.options.ratio !== "自动" ? job.options.ratio : null].filter(Boolean).join(" · ");
+  // 单图居中留出的左侧空档放提示词，标题顶端与图片顶端齐平。
+  const sideInset = layout && count === 1 ? Math.max(0, Math.round(layout.positions[0]?.left ?? 0)) : 0;
+  const sideHeader = sideInset >= 120;
   useEffect(() => { setSelectedIds([]); }, [active, job.id]);
   useEffect(() => {
     if (!active || !selecting) return;
@@ -273,16 +310,26 @@ export default function ResultStage({ job, images, active, busy, onPreview, onEd
     const element = stage.current;
     if (!active || !element) return;
     const measure = () => {
-      const width = element.clientWidth, height = element.clientHeight;
-      if (!width || !height) return;
-      setSize(previous => previous.width === width && previous.height === height ? previous : { width, height });
+      const width = element.clientWidth;
+      if (!width) return;
+      setSize(previous => previous.width === width ? previous : { width, height: element.clientHeight });
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   }, [active]);
-  return <article className="conversation-turn workbench-turn" data-testid="generation-turn" data-generation-id={job.id}>
+  // 最后一轮的结果区撑开后保持贴底显示；多选工具条在视野内时不抢滚动。
+  useLayoutEffect(() => {
+    if (!active || !size.width) return;
+    const turn = stage.current?.closest(".workbench-turn");
+    const conversation = turn?.closest(".conversation");
+    if (!turn || !conversation || conversation.lastElementChild !== turn) return;
+    if (conversation.querySelector(".image-selection-toolbar")) return;
+    conversation.scrollTop = conversation.scrollHeight;
+  }, [active, size.width, stageHeight]);
+  return <article className={`conversation-turn workbench-turn${sideHeader ? " is-side-header" : ""}`} data-testid="generation-turn" data-generation-id={job.id}
+    style={sideHeader ? { "--header-column": `${Math.min(240, sideInset - 24)}px` } as CSSProperties : undefined}>
     <header className="workbench-header">
       <div className="workbench-prompt-copy"><button type="button" className="workbench-prompt" aria-label="本轮提示词" title="查看完整提示词" onClick={() => setDetails("prompt")}>{job.prompt}</button><p className="workbench-meta">{detail}</p></div>
       {job.status === "failed" && <div className="workbench-header-actions"><button className="workbench-error-details" onClick={() => setDetails("error")}>查看错误</button></div>}
@@ -304,13 +351,15 @@ export default function ResultStage({ job, images, active, busy, onPreview, onEd
     </ImageSelectionToolbar>}
     {downloadError && <div className="workbench-download-error" role="alert">{downloadError}<button type="button" aria-label="关闭下载提示" onClick={() => setDownloadError("")}><Icon name="close" size={16} /></button></div>}
 
-    <div className="result-images workbench-stage" ref={stage} aria-label="本轮生成结果" data-columns={layout?.columns}>
+    <div className="result-images workbench-stage" ref={stage} aria-label="本轮生成结果" data-columns={layout?.columns}
+      style={layout ? { height: stageHeight } : undefined}>
       {layout && slots.map((image, index) => <ResultSlot key={`${job.id}:${index}`}
         image={image} collection={ordered} job={job} index={index} output={job.outputs?.find(output => output.outputIndex === index)}
         active={active} busy={busy} reveal={liveBatch.current}
         selecting={selecting} selected={selectedIds.includes(image?.id ?? "")}
         onToggle={toggleSelected} onReadyChange={readyChanged}
-        width={layout.imageWidth} height={layout.imageHeight} left={layout.positions[index].left} top={layout.positions[index].top}
+        width={cardWidths[index] ?? layout.imageWidth} height={cardHeights[index] ?? layout.imageHeight}
+        left={cardLefts[index] ?? layout.positions[index].left} top={rowTops[Math.floor(index / layout.columns)] ?? 0}
         onPreview={onPreview} onEdit={onEdit} onFolder={onFolder} onTrash={onTrash} onError={() => setDetails("error")} />)}
     </div>
     {details && <Modal title={details === "prompt" ? "本轮提示词" : "生成未全部完成"} onClose={() => setDetails(null)} footer={details === "error" ? (

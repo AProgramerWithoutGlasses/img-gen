@@ -1,56 +1,56 @@
 export interface ResultLayout {
   columns: number;
   rows: number;
+  gap: number;
   imageWidth: number;
   imageHeight: number;
   cardHeight: number;
+  totalHeight: number;
   positions: { left: number; top: number }[];
 }
 
-/** Complete images share a slot size; source images can still use contain. */
+/** Cards hug the generated image's aspect ratio; the stage grows to fit its rows. */
 export function resultLayout(
   count: number,
   ratio: number,
   width: number,
-  height: number,
-  previousColumns?: number,
+  viewportHeight: number,
+  _previousColumns?: number,
 ): ResultLayout | null {
   const total = Math.max(1, Math.min(4, Math.trunc(count) || 1));
-  if (width <= 0 || height <= 0) return null;
+  if (width <= 0) return null;
   const aspect = Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
-  const gap = width < 560 ? 12 : 16;
-  const toolbar = 0;
-  const candidates = Array.from({ length: total }, (_, index) => index + 1)
-    .filter(columns => !(total === 4 && columns === 3))
-    .map(columns => {
-      const rows = Math.ceil(total / columns);
-      const imageHeight = Math.min(
-        (width - (columns - 1) * gap) / columns / aspect,
-        (height - (rows - 1) * gap) / rows - toolbar,
-      );
-      const imageWidth = imageHeight * aspect;
-      return { columns, rows, imageWidth, imageHeight, area: imageWidth * imageHeight };
-    })
-    .filter(candidate => candidate.imageHeight > 0 && candidate.imageWidth > 0)
-    .sort((a, b) => b.area - a.area || a.rows - b.rows);
-  if (!candidates.length) return null;
-  let best = candidates[0];
-  const previous = candidates.find(candidate => candidate.columns === previousColumns);
-  // Keep an almost-equivalent layout while the composer grows or a panel moves.
-  if (previous && previous.area >= best.area * .92) best = previous;
-  const cardHeight = best.imageHeight + toolbar;
-  const top = 0;
+  const gap = width < 560 ? 12 : 20;
+  const columns = total === 1 || width < 480 ? 1 : 2;
+  // A lone result keeps one cell of the same grid instead of stretching across
+  // the whole workspace, matching how the reference feed shows a single image.
+  const gridColumns = width < 520 ? 1 : 2;
+  const rows = Math.ceil(total / columns);
+  let imageWidth = (width - (gridColumns - 1) * gap) / gridColumns;
+  if (total === 1 && gridColumns === 2) imageWidth = Math.min(imageWidth, 440);
+  // 整体再收 15%，卡片观感更接近参考站。
+  imageWidth *= 0.85;
+  let imageHeight = imageWidth / aspect;
+  // Very tall images shrink so the artwork stays readable inside the viewport
+  // instead of towering over the floating composer.
+  const maxImageHeight = Math.max(240, Math.min((viewportHeight || 720) * .62, 720));
+  if (imageHeight > maxImageHeight) {
+    imageHeight = maxImageHeight;
+    imageWidth = imageHeight * aspect;
+  }
+  const cardHeight = imageHeight;
   const positions = Array.from({ length: total }, (_, index) => {
-    const row = Math.floor(index / best.columns);
-    const column = index % best.columns;
-    const rowCount = Math.min(best.columns, total - row * best.columns);
-    const rowWidth = rowCount * best.imageWidth + (rowCount - 1) * gap;
+    const row = Math.floor(index / columns);
+    const column = index % columns;
+    const rowCount = Math.min(columns, total - row * columns);
+    const rowWidth = rowCount * imageWidth + (rowCount - 1) * gap;
     return {
-      left: (width - rowWidth) / 2 + column * (best.imageWidth + gap),
-      top: top + row * (cardHeight + gap),
+      left: (width - rowWidth) / 2 + column * (imageWidth + gap),
+      top: row * (cardHeight + gap),
     };
   });
-  return { ...best, cardHeight, positions };
+  return { columns, rows, gap, imageWidth, imageHeight, cardHeight,
+    totalHeight: rows * imageHeight + (rows - 1) * gap, positions };
 }
 
 /** UI frame reservation only; automatic generation does not promise an output ratio. */

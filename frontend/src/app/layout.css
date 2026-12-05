@@ -1,6 +1,6 @@
 @import "./sidebar.css";
 
-.app-shell { --sidebar-expanded-width:224px; --sidebar-width:var(--sidebar-expanded-width); display:grid; grid-template-columns:var(--sidebar-width) minmax(0,1fr); height:100dvh; overflow:hidden; transition:grid-template-columns 220ms var(--ease-out); }
+.app-shell { --sidebar-expanded-width:216px; --sidebar-width:var(--sidebar-expanded-width); display:grid; grid-template-columns:var(--sidebar-width) minmax(0,1fr); height:100dvh; overflow:hidden; transition:grid-template-columns 220ms var(--ease-out); }
 .app-shell.sidebar-collapsed { --sidebar-width:72px; }
 .avatar { width:32px; height:32px; display:flex; flex:none; align-items:center; justify-content:center; border-radius:50%; background:var(--accent-soft); color:var(--selected-text); font-size:12px; font-weight:600; }
 .account-menu-wrap { position:relative; }

@@ -41,6 +41,7 @@ export function ImageCardActions({ image, onEdit, onFolder, onDownload, compact 
   const more = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const hintId = useId();
+  const openedAt = useRef(0);
 
   useEffect(() => { setMenu(false); }, [image.id, compact, selecting, active]);
   useEffect(() => {
@@ -58,6 +59,9 @@ export function ImageCardActions({ image, onEdit, onFolder, onDownload, compact 
     };
     const moved = (event: Event) => {
       if (event.type === "scroll" && panel.current?.contains(event.target as Node)) return;
+      // A scroll that settles right after the click must not dismiss the menu
+      // that the click just opened.
+      if (performance.now() - openedAt.current < 300) return;
       setMenu(false);
     };
     const leave = (event: Event) => {
@@ -90,6 +94,7 @@ export function ImageCardActions({ image, onEdit, onFolder, onDownload, compact 
   }
   function openMenu(focus = false) {
     setCopied("idle");
+    openedAt.current = performance.now();
     placeMenu();
     setMenu(previous => focus || !previous);
     if (focus) requestAnimationFrame(() => panel.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus());

@@ -1,6 +1,6 @@
 import type { StudioData } from "../types";
 
-const DB_NAME = "ui-studio-preview-v1";
+const DB_NAME = "ui-studio-preview-v2";
 let connection: Promise<IDBDatabase> | undefined;
 function openDatabase() {
   connection ??= new Promise<IDBDatabase>((resolve, reject) => {

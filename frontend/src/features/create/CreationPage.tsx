@@ -25,6 +25,14 @@ const dialogModelNames: Record<string, string> = {
 };
 const imageDragType = "application/x-img-gen-image-id";
 const countPreferenceKey = (userId: string) => `imggen-generation-count:${userId}`;
+const sessionTurnsKey = (userId: string) => `imggen-session-turns:${userId}`;
+const sessionTurnLimit = 20;
+function readSessionTurns(userId: string): string[] {
+  try {
+    const stored = JSON.parse(localStorage.getItem(sessionTurnsKey(userId)) ?? "[]");
+    return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string") : [];
+  } catch { return []; }
+}
 function rememberedCount(userId: string): number {
   try {
     const count = Number(localStorage.getItem(countPreferenceKey(userId)));
@@ -64,7 +72,7 @@ export default function CreationPage({
     baseAttachmentIdsRef.current = ids;
     setBaseAttachmentIds(ids);
   };
-  const [acceptedBatch, setAcceptedBatch] = useState<Generation | null>(null);
+  const [sessionIds, setSessionIds] = useState<string[]>(() => readSessionTurns(currentUser.id));
   const [options, setOptions] = useState<GenerationOptions>(() => ({
     ...DEFAULT_OPTIONS, count: rememberedCount(currentUser.id),
   }));
@@ -127,14 +135,62 @@ export default function CreationPage({
   const history = data.generations.filter((j) => j.userId === currentUser.id);
   const latest = history.reduce<Generation | undefined>((previous, next) =>
     !previous || Date.parse(next.createdAt) >= Date.parse(previous.createdAt) ? next : previous, undefined);
-  const acceptedRecord = acceptedBatch?.userId === currentUser.id
-    ? history.find(job => job.id === acceptedBatch.id) : undefined;
-  const accepted = acceptedBatch?.userId === currentUser.id ? acceptedRecord ?? acceptedBatch : undefined;
-  // Explicit acceptance selects this workspace batch, even when local/server clocks differ.
-  const currentBatch = accepted ?? latest;
-  const currentImages = currentBatch
-    ? currentBatch.imageIds.map(id => data.assets.find(image => image.id === id)).filter((image): image is ImageAsset => !!image && !image.trashedAt)
-    : [];
+  // 会话流保留本次浏览的轮次顺序；刷新后回落到最近一轮，历史仍以图库为准。
+  const sessionTurns = sessionIds
+    .map(id => history.find(job => job.id === id))
+    .filter((job): job is Generation => !!job);
+  useEffect(() => {
+    if (!sessionTurns.length && latest) setSessionIds([latest.id]);
+  }, [latest?.id, sessionTurns.length]);
+  useEffect(() => {
+    try { localStorage.setItem(sessionTurnsKey(currentUser.id), JSON.stringify(sessionIds)); }
+    catch { /* 浏览器存储不可用时仅保留本次浏览。 */ }
+  }, [currentUser.id, sessionIds]);
+  // 新轮追加在会话流末尾，滚到可见位置；首屏不滚动。
+  const conversation = useRef<HTMLDivElement>(null);
+  const turnCount = useRef(0);
+  useEffect(() => {
+    if (turnCount.current > 0 && sessionTurns.length > turnCount.current) {
+      const behavior = "auto";
+      const scroll = () => conversation.current?.scrollTo({ top: conversation.current.scrollHeight, behavior });
+      scroll();
+      // 新回合的图片区在布局测量后才撑开高度，稍后再对齐一次底部。
+      const frame = requestAnimationFrame(scroll);
+      const timer = window.setTimeout(scroll, 180);
+      turnCount.current = sessionTurns.length;
+      return () => { cancelAnimationFrame(frame); window.clearTimeout(timer); };
+    }
+    turnCount.current = sessionTurns.length;
+  }, [sessionTurns.length]);
+
+  // 图片和结果区高度是异步撑开的：只要原本就贴着底部，就继续跟到底部。
+  useEffect(() => {
+    const node = conversation.current;
+    if (!node) return;
+    let forcePin = false;
+    const pin = () => {
+      if (!forcePin && node.scrollHeight - node.scrollTop - node.clientHeight >= 160) return;
+      forcePin = false;
+      node.scrollTop = node.scrollHeight;
+    };
+    const resize = new ResizeObserver(entries => {
+      if (entries.some(entry => entry.target === node)) {
+        // 视口或侧栏变化时，优先保证多选工具条仍在视野内；否则照常跟到底部。
+        const toolbar = node.querySelector<HTMLElement>(".image-selection-toolbar");
+        if (toolbar) { toolbar.scrollIntoView({ block: "nearest" }); return; }
+      }
+      pin();
+    });
+    const observe = () => Array.from(node.children).forEach(child => resize.observe(child));
+    resize.observe(node);
+    observe();
+    const mutations = new MutationObserver(() => { observe(); forcePin = true; });
+    mutations.observe(node, { childList: true });
+    return () => { resize.disconnect(); mutations.disconnect(); };
+  }, []);
+  const turnImages = (job: Generation) => job.imageIds
+    .map(id => data.assets.find(image => image.id === id))
+    .filter((image): image is ImageAsset => !!image && !image.trashedAt);
   const cost = data.prices[options.modelId] * options.count;
   const quoteReady = Number.isFinite(cost) && cost >= 0;
   const insufficientCredits = quoteReady && cost > currentUser.balance;
@@ -220,8 +276,13 @@ export default function CreationPage({
     setOpenMenu(null);
     setSending(true);
     try {
-      const accepted = await actions.generate(prompt, attachments, normalizeOptions(options, editing), setAcceptedBatch);
-      setAcceptedBatch(accepted);
+      // The accepted generation joins the feed immediately so the new turn is
+      // visible while its images are still processing.
+      const accept = (job: Generation) => setSessionIds(previous => previous.includes(job.id)
+        ? previous
+        : [...previous, job.id].slice(-sessionTurnLimit));
+      const accepted = await actions.generate(prompt, attachments, normalizeOptions(options, editing), accept);
+      accept(accepted);
       setPrompt("");
       attachmentSources.current.clear();
       setAttachmentItems([]);
@@ -303,18 +364,18 @@ export default function CreationPage({
     setOptions((previous) => normalizeOptions({ ...previous, ...patch }, editing));
   return (
     <section className="creation-page" hidden={!active} aria-label="图像创作">
-      <div className="conversation">
-        {!currentBatch && (
+      <div className="conversation" ref={conversation}>
+        {!sessionTurns.length && (
           <div className="creation-empty">
             <div className="creation-empty-mark"><Icon name="image" size={32} /></div>
             <h2>从一个想法开始</h2>
             <p>描述画面，或添加一张图片继续创作</p>
           </div>
         )}
-        {currentBatch && <ResultStage
-          key={currentBatch.id}
-          job={currentBatch}
-          images={currentImages}
+        {sessionTurns.map(turn => <ResultStage
+          key={turn.id}
+          job={turn}
+          images={turnImages(turn)}
           active={active}
           busy={sending || deleting}
           onTrash={ids => { void trashImages(ids); }}
@@ -322,14 +383,14 @@ export default function CreationPage({
           onEdit={continueEditing}
           onFolder={onFolder}
           onRestore={() => {
-            setPrompt(currentBatch.prompt);
-            setOptions(previous => normalizeOptions({ ...currentBatch.options, count: previous.count }));
+            setPrompt(turn.prompt);
+            setOptions(previous => normalizeOptions({ ...turn.options, count: previous.count }));
             attachmentSources.current.clear();
-            setAttachmentItems(currentBatch.attachments.map(item => ({ ...item, status: "ready" })));
+            setAttachmentItems(turn.attachments.map(item => ({ ...item, status: "ready" })));
             updateBaseAttachmentIds([]);
             requestAnimationFrame(() => promptInput.current?.focus({ preventScroll: true }));
           }}
-        />}
+        />)}
       </div>
       <div className="composer-area dialog-composer-scope">
         <DialogAttachments

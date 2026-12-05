@@ -19,10 +19,10 @@
 .image-card-narrow .image-card-trash-actions .image-card-purge { right:6px; bottom:9px; }
 .image-card-actions .image-card-more { position:absolute; top:9px; right:9px; width:32px; height:32px; justify-content:center; padding:6px; pointer-events:auto; }
 .image-card-actions.is-compact .image-card-left-actions,.image-card-actions.is-compact .image-card-download { display:none; }
-.image-card-menu { position:fixed; z-index:40; width:176px; overflow:auto; padding:5px; border:1px solid #ffffff24; border-radius:9px; background:#151719f5; box-shadow:0 8px 24px #0003; color:#fff; pointer-events:auto; }
-.image-card-menu button { display:flex; align-items:center; gap:7px; width:100%; min-height:34px; padding:5px 7px; border:0; border-radius:6px; background:transparent; color:#fff; text-align:left; font-size:12px; line-height:20px; }
-.image-card-menu button:hover { background:#ffffff20; }
-.image-card-menu button:focus-visible { outline:2px solid #fff; outline-offset:-2px; }
+.image-card-menu { position:fixed; z-index:40; width:176px; overflow:auto; padding:5px; border:1px solid var(--border); border-radius:10px; background:var(--surface); box-shadow:var(--shadow-menu); color:var(--text); pointer-events:auto; }
+.image-card-menu button { display:flex; align-items:center; gap:7px; width:100%; min-height:34px; padding:5px 7px; border:0; border-radius:7px; background:transparent; color:var(--text); text-align:left; font-size:12px; line-height:20px; }
+.image-card-menu button:hover { background:var(--surface-alt); }
+.image-card-menu button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
 .image-card-menu button:disabled { opacity:.5; cursor:not-allowed; }
 .image-card-action-hint { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
 @media(hover:none) {
@@ -35,3 +35,23 @@
   .image-card:focus-within .image-card-left-actions,.image-card:focus-within .image-card-download { opacity:1; visibility:visible; pointer-events:auto; }
 }
 @media(prefers-reduced-motion:reduce) { .image-card-actions { transition:none!important; } }
+
+/* Result feed: Krea-style action labels fade in over the artwork on hover. */
+.result-card .image-card-actions { background:none; transition:opacity 150ms cubic-bezier(0,0,.2,1),visibility 0s 150ms; }
+.result-card:hover .image-card-actions,.result-card:focus-within .image-card-actions,.result-card .image-card-actions.is-menu-open { opacity:1; visibility:visible; pointer-events:none; transition:opacity 150ms cubic-bezier(0,0,.2,1),visibility 0s; }
+.result-card .image-card-actions button { min-height:0; padding:5px 8px; border:0; border-radius:10px; gap:6px; background:transparent; color:#fff; font-size:13px; font-weight:600; line-height:18px; text-shadow:0 1px 4px #000000b3; transition:background-color 100ms cubic-bezier(0,0,.2,1),backdrop-filter 100ms cubic-bezier(0,0,.2,1),scale 100ms cubic-bezier(0,0,.2,1); }
+.result-card .image-card-actions button:hover { background:rgb(0 0 0 / .4); backdrop-filter:blur(16px); }
+.result-card .image-card-actions button:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+.result-card .image-card-edit-guard { border-radius:10px; }
+.result-card .image-card-left-actions { left:8px; bottom:8px; display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+.result-card .image-card-right-actions { right:8px; bottom:8px; }
+.result-card .image-card-actions .image-card-download { border:0; border-radius:10px; background:transparent; padding:5px 8px; }
+.result-card .image-card-actions .image-card-trash { justify-content:center; width:32px; height:32px; padding:6px; border-radius:50%; background:rgb(0 0 0 / .35); backdrop-filter:blur(16px); }
+.result-card .image-card-actions .image-card-more { top:10px; right:10px; width:34px; height:34px; padding:7px; border-radius:10px; background:rgb(0 0 0 / .45); backdrop-filter:blur(16px); }
+.result-card .image-card-actions.is-compact .image-card-trash { display:none; }
+@media(hover:none) {
+  .result-card .image-card-actions { opacity:1; visibility:visible; }
+  .result-card .image-card-actions .image-card-left-actions,
+  .result-card .image-card-actions .image-card-download { opacity:1; visibility:visible; pointer-events:auto; }
+  .result-card .image-card-actions .image-card-more { background:rgb(0 0 0 / .45); }
+}

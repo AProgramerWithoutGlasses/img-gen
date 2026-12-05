@@ -102,8 +102,8 @@ async function removalNames(creation) {
 
 async function approvedAccent(page) {
   return (await page.locator("html").getAttribute("data-theme")) === "dark"
-    ? { hex: "#9ab9ff", rgb: "154, 185, 255" }
-    : { hex: "#315cbb", rgb: "49, 92, 187" };
+    ? { hex: "#fafafa", rgb: "250, 250, 250" }
+    : { hex: "#171717", rgb: "23, 23, 23" };
 }
 
 async function dialogContrast(creation) {
@@ -253,14 +253,14 @@ export async function verifyDialog({ page, screenshot }) {
     expect(optical.center).toBeCloseTo(optical.modelCenter, 1);
     expect(optical.plusOffsetX, "Upload plus must be horizontally centered").toBeCloseTo(0, 2);
     expect(optical.plusOffsetY, "Upload plus must be vertically centered").toBeCloseTo(0, 2);
-    expect(optical.innerRadius).toBe(16);
-    expect(optical.inset).toBe(2);
+    expect(optical.innerRadius).toBeCloseTo(17.5, 1);
+    expect(optical.inset).toBeCloseTo(0.5, 1);
     expect(optical.topVisible, "The toolbar clips the upload circle's top").toBe(true);
     expect(optical.bottomVisible, "The toolbar clips the upload circle's bottom").toBe(true);
     await model.click();
     await expect(page.getByRole("listbox")).toBeVisible();
     const box = await model.boundingBox(), menu = await page.getByRole("listbox").boundingBox();
-    await expect(model).toHaveCSS("font-size", "13px");
+    await expect(model).toHaveCSS("font-size", "14px");
     await verifyCompactModelControls(model, page.getByRole("listbox"));
     const wideFont = await page.addStyleTag({ content: '.dialog-menu-model { font-family: monospace; }' });
     try {
@@ -286,8 +286,8 @@ export async function verifyDialog({ page, screenshot }) {
         inset: Number(inner.getAttribute('y')) };
     });
     expect(geometry.outerRadius).toBe("18px");
-    expect(geometry.innerRadius).toBe(16);
-    expect(geometry.inset).toBe(2);
+    expect(geometry.innerRadius).toBeCloseTo(17.5, 1);
+    expect(geometry.inset).toBeCloseTo(0.5, 1);
     expect(menu.y + menu.height).toBeLessThan(box.y + 1);
     await expect.poll(() => composer.evaluate((element) => getComputedStyle(element).boxShadow)).not.toContain(accent.rgb);
     await page.keyboard.press("End");
@@ -310,23 +310,23 @@ export async function verifyDialog({ page, screenshot }) {
     const lines = Array.from({ length: 12 }, (_, index) => `第${index + 1}行：树林、薄雾与柔和光线。`);
     await prompt.fill(lines.slice(0, 2).join("\n"));
     const baseline = await composer.boundingBox(), bottom = baseline.y + baseline.height;
-    const resultStage = await creation.locator('.workbench-stage').boundingBox();
+    const resultStage = await creation.locator('.workbench-stage').last().boundingBox();
     expect(baseline.x, 'Composer and results should share the same left edge').toBeCloseTo(resultStage.x, 0);
     expect(baseline.width, 'Composer and results should share the available width').toBeCloseTo(resultStage.width, 0);
-    expect(baseline.height).toBeCloseTo(148, 0);
+    expect(baseline.height).toBeCloseTo(130, 0);
     await expect(prompt).toHaveCSS("font-size", "16px");
     await expect(prompt).toHaveCSS("line-height", "24px");
     const area = await creation.locator(".dialog-prompt-area").boundingBox();
     const text = await prompt.boundingBox();
-    expect(baseline.width - area.width).toBeCloseTo(118, 0);
-    expect(area.height).toBeCloseTo(68, 0);
-    expect(area.width - text.width).toBeCloseTo(28, 0);
+    expect(baseline.width - area.width).toBeCloseTo(114, 0);
+    expect(area.height).toBeCloseTo(60, 0);
+    expect(area.width - text.width).toBeCloseTo(24, 0);
     expect(text.height).toBeCloseTo(48, 0);
-    expect(text.x - baseline.x).toBeCloseTo(28, 0);
-    expect(text.y - baseline.y, "Text must start 14px below the composer top").toBeCloseTo(14, 0);
+    expect(text.x - baseline.x).toBeCloseTo(24, 0);
+    expect(text.y - baseline.y, "Text must start 12px below the composer top").toBeCloseTo(12, 0);
     expect((await toolbar.boundingBox()).height).toBeCloseTo(36, 0);
     const toolbarBaseline = await toolbar.boundingBox();
-    expect(toolbarBaseline.y - baseline.y).toBeCloseTo(98, 0);
+    expect(toolbarBaseline.y - baseline.y).toBeCloseTo(82, 0);
     const stages = [];
     for (const count of [3, 4, 6, 8]) {
       await prompt.fill(lines.slice(0, count).join("\n"));
@@ -337,7 +337,7 @@ export async function verifyDialog({ page, screenshot }) {
       stages.push({ lines: count, height: actual.height });
     }
     const capped = await composer.boundingBox();
-    expect(capped.height).toBeCloseTo(292, 0);
+    expect(capped.height).toBeCloseTo(274, 0);
     await prompt.fill(lines.join("\n"));
     await expect.poll(async () => (await composer.boundingBox()).height).toBeCloseTo(capped.height, 0);
     const scrolling = await prompt.evaluate((element) => ({ scroll: element.scrollHeight, client: element.clientHeight, overflow: getComputedStyle(element).overflowY }));
@@ -617,7 +617,9 @@ export async function verifyDialog({ page, screenshot }) {
       const expandSidebar = page.getByRole("button", { name: "展开侧栏", exact: true });
       if (await expandSidebar.count()) await expandSidebar.click();
       const accent = await approvedAccent(page);
-      await expect(creation.locator(".dialog-prompt-area")).toHaveCSS("background-color", await composer.evaluate(element => getComputedStyle(element).backgroundColor));
+      await expect(creation.locator(".dialog-prompt-area")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(composer).toHaveCSS("border-radius", "32px");
+      await expect(composer).toHaveCSS("backdrop-filter", "blur(40px)");
       await prompt.fill("");
       await prompt.evaluate(element => element.blur());
       await moveAway();
@@ -633,8 +635,7 @@ export async function verifyDialog({ page, screenshot }) {
       expect(disabled.accountIcon.height).toBeCloseTo(16, 0);
       expect(disabled.accountIcon.contrast, `${theme} sidebar Coins icon disappears into its surface`).toBeGreaterThanOrEqual(3);
       if (theme === "light") {
-        await expect(composer).toHaveCSS("background-color", "rgb(255, 255, 255)");
-        await expect(creation.locator(".dialog-prompt-area")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+        await expect(composer).toHaveCSS("background-color", "rgba(255, 255, 255, 0.8)");
         await expect.poll(() => composer.evaluate(element => getComputedStyle(element).boxShadow)).not.toContain(accent.rgb);
         expect(disabled.neutralSurfaceContrast, "Light controls must remain distinct from the white input surface").toBeGreaterThanOrEqual(1.15);
         expect(disabled.modelArrow.surfaceContrast, "The blue model arrow circle is not distinct from its capsule").toBeGreaterThanOrEqual(3);
@@ -702,7 +703,7 @@ export async function verifyDialog({ page, screenshot }) {
       await page.getByRole("button", { name: "我的账户", exact: true }).click();
       await expect(account).toHaveCSS("opacity", "1");
       const metrics = await accessible(account);
-      expect(metrics.width, "Account popup should match the 224px expanded sidebar").toBeCloseTo(224, 0);
+      expect(metrics.width, "Account popup should match the 216px expanded sidebar").toBeCloseTo(216, 0);
       return metrics;
     };
     const closeAccount = async () => {
@@ -712,7 +713,7 @@ export async function verifyDialog({ page, screenshot }) {
     await page.setViewportSize({ width: 1280, height: 900 });
     const expand = page.getByRole("button", { name: "展开侧栏", exact: true });
     if (await expand.count()) await expand.click();
-    await expect.poll(async () => (await sidebar.boundingBox()).width).toBeCloseTo(224, 0);
+    await expect.poll(async () => (await sidebar.boundingBox()).width).toBeCloseTo(216, 0);
     const accountTrigger = sidebar.getByRole("button", { name: "我的账户", exact: true });
     const sidebarBalance = accountTrigger.locator(".account-trigger-balance");
     await expect(sidebarBalance).toBeVisible();
@@ -753,7 +754,7 @@ export async function verifyDialog({ page, screenshot }) {
     }
     // Compact navigation exposes folders without changing the expanded list preference.
     await page.getByRole("button", { name: "展开侧栏", exact: true }).click();
-    await expect.poll(async () => (await sidebar.boundingBox()).width).toBeCloseTo(224, 0);
+    await expect.poll(async () => (await sidebar.boundingBox()).width).toBeCloseTo(216, 0);
     await expect(folderToggle).toHaveAttribute("aria-expanded", "false");
     await expect(sidebar.locator("#folder-navigation")).toHaveAttribute("inert", "");
     if (foldersWereOpen) await folderToggle.click();
@@ -787,7 +788,7 @@ export async function verifyDialog({ page, screenshot }) {
     await page.getByRole("button", { name: "收起侧栏", exact: true }).click();
     await page.setViewportSize({ width: 1440, height: 900 });
     if (await expand.count()) await expand.click();
-    await expect.poll(async () => (await sidebar.boundingBox()).width).toBeCloseTo(224, 0);
+    await expect.poll(async () => (await sidebar.boundingBox()).width).toBeCloseTo(216, 0);
     return { expanded, collapsed, narrow, mobileExpanded };
   });
 

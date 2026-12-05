@@ -137,13 +137,19 @@ try {
   await chooseDialogOption(page,creation.getByRole('combobox',{name:'生成数量',exact:true}),'2张');
   await creation.getByRole('textbox',{name:'提示词',exact:true}).fill('工作台批量下载验证');
   await creation.getByRole('button',{name:'生成',exact:true}).click();
-  await expect(creation.locator('.result-card.is-ready')).toHaveCount(2,{timeout:15000});
-  await creation.locator('.result-card').first().hover();
-  await creation.getByRole('checkbox',{name:'选择第 1 张图片',exact:true}).check();
-  await creation.getByRole('checkbox',{name:'选择第 2 张图片',exact:true}).check();
+  const workbenchTurn=creation.getByTestId('generation-turn').last();
+  await expect(workbenchTurn.locator('.result-card.is-ready')).toHaveCount(2,{timeout:15000});
+  // 选择框跟参考站一致，只在悬停单张图片时出现。
+  const resultCards=workbenchTurn.locator('.result-card');
+  await resultCards.first().hover();
+  const firstCheckbox=workbenchTurn.getByRole('checkbox',{name:'选择第 1 张图片',exact:true});
+  await expect(firstCheckbox).toBeEnabled();
+  await firstCheckbox.check();
+  await resultCards.nth(1).hover();
+  await workbenchTurn.getByRole('checkbox',{name:'选择第 2 张图片',exact:true}).check();
   const workbenchBar=page.getByRole('toolbar',{name:'已选图片操作',exact:true});
   await expect(workbenchBar.getByRole('button',{name:'继续修图',exact:true})).toBeEnabled();
-  await expect(creation.locator('.workbench-prompt')).toHaveCSS('font-size','18px');
+  await expect(creation.locator('.workbench-prompt').last()).toHaveCSS('font-size','16px');
   await shot('workbench-selection');
   await archive(()=>workbenchBar.getByRole('button',{name:'下载',exact:true}).click(),'workbench-originals',2);
   await workbenchBar.getByRole('button',{name:'退出多选',exact:true}).click();

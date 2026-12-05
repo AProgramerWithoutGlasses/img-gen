@@ -9,7 +9,7 @@ export { useStudio } from "./context";
 const PreviewProvider = import.meta.env.MODE === "preview"
   ? lazy(() => import("../preview/PreviewStudioProvider")) : null;
 type ServerData = StudioData & { priceVersions: Record<string, number> };
-const defaults: Preferences = { theme: "system", enterToSend: true };
+const defaults: Preferences = { theme: "dark", enterToSend: true };
 function emptyData(): ServerData {
   return { version: 1, assets: [], folders: [], generations: [], users: [], currentUserId: "",
     prices: Object.fromEntries(MODELS.map(m => [m.id, 0])) as StudioData["prices"],
@@ -18,7 +18,7 @@ function emptyData(): ServerData {
 function preferences(userId: string): Preferences {
   try {
     const saved = JSON.parse(localStorage.getItem("studio-preferences:" + userId) ?? "null");
-    return { theme: ["light", "dark", "system"].includes(saved?.theme) ? saved.theme : "system",
+    return { theme: ["light", "dark", "system"].includes(saved?.theme) ? saved.theme : "dark",
       enterToSend: typeof saved?.enterToSend === "boolean" ? saved.enterToSend : true };
   } catch { return defaults; }
 }

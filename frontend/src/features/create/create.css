@@ -1,10 +1,10 @@
 @import "./dialog-corners.css";
 @import "./result-stage.css";
-@import "./creation-texture.css";
 
 .creation-page {
-  --workbench-gutter: 32px;
-  --workbench-max-width: 1280px;
+  --workbench-gutter: clamp(24px, 4.5vw, 72px);
+  --workbench-max-width: 1080px;
+  position: relative;
   flex: 1;
   width: 100%;
   display: flex;
@@ -12,9 +12,11 @@
   min-height: 0;
   overflow: hidden;
 }
+/* 输入条像参考站一样浮在信息流上方：内容可从图片下面穿过。 */
+.creation-page .conversation { padding-bottom: 176px; }
 .dialog-composer-scope {
   --dialog-control-height: 36px;
-  --dialog-control-inset: 2px;
+  --dialog-control-inset: 0.5px;
   --dialog-surface: var(--surface);
   --dialog-input: var(--surface-alt);
   --dialog-text: var(--text);
@@ -22,53 +24,57 @@
   --dialog-line: var(--border);
   --dialog-border: var(--control-border, var(--border));
   --dialog-error: var(--error);
-  --dialog-control-fill: #e6e9ef;
-  --dialog-control-hover: #dce5f5;
-  --dialog-control-active: #d1ddf1;
-  --dialog-control-border: #8b96a8;
-  --dialog-control-text: #253047;
+  --dialog-control-fill: var(--control-fill);
+  --dialog-control-hover: var(--control-fill-hover);
+  --dialog-control-active: var(--control-fill-active);
+  --dialog-control-border: var(--control-border);
+  --dialog-control-text: var(--text);
   --dialog-control-arrow-fill: var(--accent);
   --dialog-control-arrow-text: var(--on-accent);
-  --dialog-disabled-fill: #eef0f4;
-  --dialog-disabled-line: #cbd1db;
-  --dialog-disabled-text: #7b8494;
-  --dialog-disabled-arrow: #d0d6e0;
-  --dialog-disabled-arrow-text: #7b8494;
+  --dialog-disabled-fill: var(--surface-alt);
+  --dialog-disabled-line: var(--border);
+  --dialog-disabled-text: #666666;
+  --dialog-disabled-arrow: var(--control-fill);
+  --dialog-disabled-arrow-text: #666666;
   font-family: "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
 }
 :root[data-theme="dark"] .dialog-composer-scope {
-  --dialog-control-fill: var(--surface-alt);
-  --dialog-control-hover: var(--selected);
-  --dialog-control-active: var(--selected);
+  --dialog-control-fill: var(--control-fill);
+  --dialog-control-hover: var(--control-fill-hover);
+  --dialog-control-active: var(--control-fill-active);
   --dialog-control-border: var(--control-border);
   --dialog-control-text: var(--text);
-  --dialog-control-arrow-fill: var(--text);
-  --dialog-control-arrow-text: var(--surface-alt);
+  --dialog-control-arrow-fill: var(--accent);
+  --dialog-control-arrow-text: var(--on-accent);
   --dialog-disabled-fill: var(--surface-alt);
-  --dialog-disabled-line: #555b66;
-  --dialog-disabled-text: var(--muted);
-  --dialog-disabled-arrow: #454b56;
-  --dialog-disabled-arrow-text: #929aa7;
+  --dialog-disabled-line: var(--border);
+  --dialog-disabled-text: #969696;
+  --dialog-disabled-arrow: var(--control-fill);
+  --dialog-disabled-arrow-text: #969696;
 }
 .dialog-composer-scope.composer-area {
   container: composer / inline-size;
-  position: relative;
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
   width: calc(100% - 2 * var(--workbench-gutter));
   max-width: var(--workbench-max-width);
-  align-self: center;
-  margin: 20px 0 16px;
+  margin: 0;
   flex: none;
-  z-index: 1;
+  z-index: 2;
 }
 .dialog-composer {
   position: relative;
   width: 100%;
-  padding: 14px;
+  padding: 12px;
   border: 0;
-  border-radius: 12px;
-  background: var(--dialog-surface);
-  box-shadow: inset 0 0 0 1px var(--composer-border), 0 2px 6px #0000000a;
-  transition: box-shadow 140ms ease;
+  border-radius: 32px;
+  background: var(--composer-bg);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
+  box-shadow: 0 0 0 .5px var(--composer-border), 0 8px 30px #0000001a;
+  transition: box-shadow 200ms var(--ease-control), background-color 200ms var(--ease-control);
 }
 .dialog-composer:has(.dialog-prompt-input:focus) {
   box-shadow: 0 0 0 2px var(--accent);
@@ -76,9 +82,9 @@
 .dialog-prompt-area.prompt-area {
   width: calc(100% - 90px);
   max-width: calc(100% - 90px);
-  padding: 0 14px 20px;
+  padding: 0 12px 12px;
   border-radius: 10px;
-  background: var(--dialog-surface);
+  background: transparent;
 }
 .dialog-prompt-input {
   display: block;
@@ -104,7 +110,7 @@
   align-items: center;
   gap: 9px;
   height: var(--dialog-control-height);
-  margin-top: 16px;
+  margin-top: 10px;
   padding: 0;
   border: 0;
 }
