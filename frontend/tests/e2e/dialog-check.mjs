@@ -63,7 +63,7 @@ export async function verifyCompactModelControls(control, menu) {
 async function previewGeneration(page, prompt) {
   return page.evaluate(async (text) => {
     const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("ui-studio-preview-v1", 1);
+      const request = indexedDB.open("ui-studio-preview-v2", 1);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });

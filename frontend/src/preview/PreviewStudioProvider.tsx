@@ -150,7 +150,7 @@ export default function PreviewStudioProvider({
     });
     return {
       async generate(prompt, attachments, options, onAccepted) {
-        const normalized = normalizeOptions(options, attachments.length > 0);
+        const normalized = normalizeOptions(options);
         if (!prompt.trim()) throw new Error("请输入提示词");
         const job = await update<Generation>((d) => {
           const user = actor(d);

@@ -8,6 +8,8 @@
 .workbench-turn.is-side-header:not(:first-child) { padding-top:32px; }
 .workbench-turn.is-side-header .workbench-header {
   position:absolute; top:clamp(24px,10vh,76px); display:block; align-self:auto;
+  /* 结果区铺满整行，标题列必须压在它上面才点得到。 */
+  z-index:1;
   left:max(var(--workbench-gutter,40px),calc((100% - var(--workbench-max-width,1440px)) / 2));
   width:var(--header-column,200px); padding:0;
 }
@@ -22,10 +24,11 @@
 .workbench-error-details { font-size:12px; }
 .workbench-error-details:hover { text-decoration:underline; }
 .workbench-stage { position:relative; flex:none; height:auto; margin:0; overflow:hidden; }
-.result-card { position:absolute; box-sizing:border-box; display:flex; flex-direction:column; border:0; border-radius:var(--radius-card); background:var(--surface); overflow:hidden; isolation:isolate; box-shadow:var(--shadow-card); transition:left 200ms var(--ease-out),top 200ms var(--ease-out),width 200ms var(--ease-out),height 200ms var(--ease-out),transform 150ms var(--ease-transform),box-shadow 150ms var(--ease-transform); }
+.result-card { position:absolute; box-sizing:border-box; display:flex; flex-direction:column; border:0; border-radius:var(--radius-card); background:var(--surface); overflow:hidden; isolation:isolate; box-shadow:var(--shadow-card); transition:left 200ms var(--ease-out),top 200ms var(--ease-out),width 200ms var(--ease-out),height 200ms var(--ease-out),box-shadow 150ms var(--ease-transform); }
 .result-card::after { content:""; position:absolute; inset:0; z-index:6; border-radius:inherit; box-shadow:inset 0 0 0 1px transparent; pointer-events:none; transition:box-shadow 250ms var(--ease-card); }
+/* 卡片不能再位移：结果区裁切溢出的内容，上浮会把顶部圆角切掉。 */
 @media (hover:hover) {
-  .result-card:hover { transform:translateY(-2px); box-shadow:var(--shadow-card-hover); }
+  .result-card:hover { box-shadow:var(--shadow-card-hover); }
   .result-card:hover::after,.result-card:focus-within::after { box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--text) 26%, transparent); }
 }
 .result-media { position:relative; width:100%; flex:none; overflow:hidden; }

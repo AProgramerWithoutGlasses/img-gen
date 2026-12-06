@@ -3,15 +3,17 @@ import { createPortal } from "react-dom";
 import Lightbox from "yet-another-react-lightbox";
 import Inline from "yet-another-react-lightbox/plugins/inline";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
-import type { ContainerRect, ControllerRef, ZoomRef } from "yet-another-react-lightbox";
+import type { ContainerRect } from "yet-another-react-lightbox";
 import "yet-another-react-lightbox/styles.css";
 import { Icon } from "../../components/Icon";
 import { RenditionImage } from "../../components/RenditionImage";
 import { PreviewThumbnails } from "./PreviewThumbnails";
+import PromptComposer from "../create/PromptComposer";
+import { usePromptComposer } from "../create/usePromptComposer";
 import { useStudio } from "../../state/StudioContext";
-import { MODELS } from "../../config/models";
+import { normalizeOptions } from "../../config/models";
 import { downloadImage } from "../../lib/images";
-import type { ImageAsset } from "../../types";
+import type { ImageAsset, Notify } from "../../types";
 import type { SyntheticEvent } from "react";
 import "./image-preview.css";
 
@@ -22,10 +24,10 @@ interface Props {
   total: number;
   switchPreview: (step: number) => void;
   onClose: () => void;
-  onFolder: (id: string) => void;
-  onAdd: (image: ImageAsset) => void;
-  onCreate: () => void;
-  isGallery?: boolean;
+  notify: Notify;
+  onGenerated: (images: ImageAsset[]) => void;
+  /** 改图提交成功后把它作为新的一轮追加到主页信息流。 */
+  onSessionTurn?: (jobId: string) => void;
   hasMore?: boolean;
   loadingMore?: boolean;
   loadError?: string;
@@ -38,9 +40,10 @@ interface OriginalResource {
   status: OriginalStatus;
   attempt: number;
 }
-const originalLabels: Record<OriginalStatus, string> = {
-  idle: "显示原图", loading: "原图加载中…", loaded: "原图已加载", failed: "重试原图",
-};
+interface PendingEdit {
+  jobId: string;
+  sourceId: string;
+}
 function isOriginalURL(candidate: string, original: string) {
   if (!candidate) return false;
   try { return new URL(candidate, location.href).href === new URL(original, location.href).href; }
@@ -75,7 +78,7 @@ function PreviewPhoto({ image, rect, originalStatus, onOriginalLoaded, onOrigina
     }
     if (alive.current && version === displayVersion.current && element.currentSrc === source) onOriginalLoaded();
   }
-  const fit = Math.min(rect.width / image.width, rect.height / image.height, 1);
+  const fit = Math.min(rect.width / image.width, rect.height / image.height);
   const width = Math.max(0, image.width * fit);
   const height = Math.max(0, image.height * fit);
   const originalReady = originalStatus === "loaded";
@@ -86,8 +89,8 @@ function PreviewPhoto({ image, rect, originalStatus, onOriginalLoaded, onOrigina
         <div className="preview-load-error" role="status"><Icon name="image" size={28} /><span>图片暂时无法显示</span></div>
       ) : (
         <RenditionImage source={source} alt={image.name} width={image.width} height={image.height}
-          displayWidth={width || undefined} displayHeight={height || undefined} decoding="async"
-          draggable={false} onLoad={event => { void loaded(event); }} onError={event => {
+          displayWidth={width || undefined} displayHeight={height || undefined} decoding="async" draggable={false}
+          onLoad={event => { void loaded(event); }} onError={event => {
             displayVersion.current++;
             if (isOriginalURL(event.currentTarget.currentSrc || event.currentTarget.src, image.url)) {
               onOriginalFailed();
@@ -97,27 +100,21 @@ function PreviewPhoto({ image, rect, originalStatus, onOriginalLoaded, onOrigina
           }} />
       )}
       {originalStatus === "loading" && !failed && (
-        <span className="preview-resolution-status" role="status">
-          原图加载中…
-        </span>
+        <span className="preview-resolution-status" role="status">原图加载中…</span>
       )}
     </div>
   );
 }
 
-export function ImagePreview({ selectedImage, collection, previewIndex, total, switchPreview, onClose, onFolder, onAdd, onCreate,
+export function ImagePreview({ selectedImage, collection, previewIndex, total, switchPreview, onClose, notify, onGenerated, onSessionTurn,
   hasMore, loadingMore, loadError, onLoadMore, onRetryMore }: Props) {
-  const { data } = useStudio();
+  const { data, actions } = useStudio();
   const dialog = useRef<HTMLDialogElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const controller = useRef<ControllerRef>(null);
-  const zoom = useRef<ZoomRef>(null);
   const close = useRef(onClose);
   close.current = onClose;
   const titleId = useId();
-  const detailsId = useId();
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const [zoomLevel, setZoomLevel] = useState(1);
+  const [pending, setPending] = useState<PendingEdit[]>([]);
+  const [regenerating, setRegenerating] = useState(false);
   const [originals, setOriginals] = useState<Record<string, OriginalResource>>({});
   const originalsRef = useRef(originals);
   originalsRef.current = originals;
@@ -126,16 +123,25 @@ export function ImagePreview({ selectedImage, collection, previewIndex, total, s
   selectedResource.current = resourceKey;
   const alive = useRef(true);
   const originalState = originals[resourceKey] ?? { status: "idle" as const, attempt: 0 };
-  const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const [reduceMotion, setReduceMotion] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const images = collection?.length ? collection : [selectedImage];
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef(0);
+  // 先播 140ms 淡出再真正关闭；Esc 与关闭按钮走同一条路径。
+  const requestClose = () => {
+    if (closing) return;
+    if (reduceMotion) { close.current(); return; }
+    setClosing(true);
+    closeTimer.current = window.setTimeout(() => close.current(), 140);
+  };
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
   const slides = useMemo(() => [{ src: selectedImage.previewUrl || selectedImage.url, alt: selectedImage.name,
     width: selectedImage.width, height: selectedImage.height }],
   [selectedImage.id, selectedImage.url, selectedImage.previewUrl, selectedImage.name, selectedImage.width, selectedImage.height]);
-  const fitScale = stageSize.width > 0 && stageSize.height > 0
-    ? Math.min(stageSize.width / selectedImage.width, stageSize.height / selectedImage.height, 1) : 1;
-  const zoomPercent = Math.max(1, Math.round(zoomLevel * fitScale * 100));
-  const folderNames = data.folders.filter(folder => selectedImage.folderIds.includes(folder.id)).map(folder => folder.name);
+  const generation = data.generations.find(record => record.id === selectedImage.batchId);
+  const generating = pending.some(item => item.sourceId === selectedImage.id);
+  // 修改模式共用主页输入条：眼前这张图是固定底图，切换图片时草稿与附件随之清空。
+  const composer = usePromptComposer({ mode: "edit", baseImage: selectedImage, notify,
+    resetKey: selectedImage.id, onAccepted: job => { track(job.id); onSessionTurn?.(job.id); } });
 
   useLayoutEffect(() => {
     const element = dialog.current!;
@@ -143,29 +149,12 @@ export function ImagePreview({ selectedImage, collection, previewIndex, total, s
     element.showModal();
     return () => { element.close(); if (previous?.isConnected) previous.focus(); };
   }, []);
-  useLayoutEffect(() => {
-    const element = stage.current;
-    if (!element) return;
-    const measure = () => {
-      const box = element.getBoundingClientRect();
-      if (box.width > 0 && box.height > 0) setStageSize(previous =>
-        previous.width === box.width && previous.height === box.height ? previous : { width: box.width, height: box.height });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => setReduceMotion(media.matches);
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
-  useEffect(() => {
-    setZoomLevel(1);
-  }, [selectedImage.id]);
-
   useEffect(() => {
     alive.current = true;
     return () => { alive.current = false; };
@@ -203,6 +192,26 @@ export function ImagePreview({ selectedImage, collection, previewIndex, total, s
     };
   }, [resourceKey, originalState.attempt, selectedImage.url]);
 
+  // An edit keeps running after the dialog closes; once its batch settles the
+  // new pictures join the collection and the first one becomes the new target.
+  useEffect(() => {
+    if (!pending.length) return;
+    for (const item of pending) {
+      const record = data.generations.find(job => job.id === item.jobId);
+      if (!record || record.status === "processing") continue;
+      const created = data.assets
+        .filter(image => image.batchId === item.jobId && !image.trashedAt)
+        .sort((a, b) => a.outputIndex - b.outputIndex);
+      setPending(previous => previous.filter(entry => entry.jobId !== item.jobId));
+      if (created.length) {
+        onGenerated(created);
+        notify(`已生成 ${created.length} 张新图片`);
+      } else {
+        notify(record.error || "生成失败，请重试");
+      }
+    }
+  }, [data.assets, data.generations, pending, onGenerated, notify]);
+
   const requestOriginal = (retry = false) => {
     if (selectedResource.current !== resourceKey) return;
     setOriginals(previous => {
@@ -214,100 +223,90 @@ export function ImagePreview({ selectedImage, collection, previewIndex, total, s
   const reportDisplayedOriginal = (status: "loaded" | "failed") => {
     if (selectedResource.current !== resourceKey) return;
     setOriginals(previous => {
-      const state: OriginalResource = previous[resourceKey] ?? { status: "idle", attempt: 0 };
+      const state = previous[resourceKey] ?? { status: "idle" as const, attempt: 0 };
       return state.status === status ? previous : { ...previous, [resourceKey]: { ...state, status } };
     });
   };
-  const focusImage = () => controller.current?.focus();
-  const showOriginalSize = () => {
-    requestOriginal();
-    if (zoom.current) zoom.current.changeZoom(Math.max(1, zoom.current.maxZoom / 2));
-    focusImage();
-  };
-  const edit = () => { onAdd(selectedImage); onClose(); onCreate(); };
+  function track(jobId: string) {
+    setPending(previous => previous.some(item => item.jobId === jobId)
+      ? previous : [...previous, { jobId, sourceId: selectedImage.id }]);
+  }
+  const disabled = regenerating || composer.saving || generating || !!selectedImage.trashedAt;
+  async function regenerate() {
+    if (disabled) return;
+    setRegenerating(true);
+    const attachments = generation?.attachments ?? [];
+    try {
+      await actions.generate(generation?.prompt ?? selectedImage.prompt, attachments,
+        normalizeOptions(generation?.options ?? selectedImage.options),
+        job => track(job.id));
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "生成失败，请重试");
+    } finally {
+      setRegenerating(false);
+    }
+  }
+  async function trashImage() {
+    const id = selectedImage.id;
+    try {
+      await actions.trashImages([id]);
+      notify("已移入回收站", { label: "撤销", run: () => {
+        void actions.restoreImages([id]).then(() => notify("已撤销移入回收站"))
+          .catch(error => notify(error instanceof Error ? error.message : "复原失败"));
+      } });
+    } catch (error) { notify(error instanceof Error ? error.message : "移入回收站失败"); }
+  }
+  async function restoreImage() {
+    try { await actions.restoreImages([selectedImage.id]); notify("已复原"); }
+    catch (error) { notify(error instanceof Error ? error.message : "复原失败"); }
+  }
 
   return createPortal(
-    <dialog ref={dialog} className={`image-preview${detailsOpen ? " preview-details-open" : ""}`} aria-labelledby={titleId}
-      onCancel={event => { event.preventDefault(); close.current(); }}
+    <dialog ref={dialog} className="image-preview" aria-labelledby={titleId} data-closing={closing || undefined}
+      onCancel={event => { event.preventDefault(); requestClose(); }}
       onKeyDownCapture={event => {
         if ((event.target as HTMLElement).closest("input, textarea, select, [contenteditable=true]")) return;
-        if ((zoom.current?.zoom ?? 1) <= 1.001) {
-          if (event.key === "ArrowLeft" && previewIndex > 0) { event.preventDefault(); event.stopPropagation(); switchPreview(-1); }
-          if (event.key === "ArrowRight" && previewIndex < total - 1) { event.preventDefault(); event.stopPropagation(); switchPreview(1); }
-        }
+        if (event.key === "ArrowLeft" && previewIndex > 0) { event.preventDefault(); event.stopPropagation(); switchPreview(-1); }
+        if (event.key === "ArrowRight" && previewIndex < total - 1) { event.preventDefault(); event.stopPropagation(); switchPreview(1); }
       }}>
-      <header className="preview-header">
-        <div className="preview-heading">
-          <span className="preview-heading-mark"><Icon name="image" size={20} /></span>
-          <h2 id={titleId}>图片预览</h2>
-          <span className="preview-index">{previewIndex + 1}<span> / {total}</span></span>
-        </div>
-        <div className="preview-header-actions">
-          <button className={`preview-tool-button${detailsOpen ? " is-active" : ""}`} aria-expanded={detailsOpen}
-            aria-controls={detailsId} onClick={() => setDetailsOpen(previous => !previous)}>
-            <Icon name="info" size={18} /><span>详细信息</span>
-          </button>
-          <button className="preview-close" aria-label="关闭" onClick={onClose}><Icon name="close" size={21} /></button>
-        </div>
-      </header>
-      <div className="preview-content">
-        {total > 1 && images.length > 1 && (
-          <PreviewThumbnails images={images} selectedIndex={previewIndex} switchPreview={switchPreview}
-            hasMore={hasMore} loadingMore={loadingMore} loadError={loadError} onLoadMore={onLoadMore} onRetryMore={onRetryMore} />
-        )}
-        <div className="preview-image-area">
-          <div className="preview-stage" ref={stage}>
+      <h2 id={titleId} className="preview-title">图片预览</h2>
+      <button className="preview-close" aria-label="关闭" onClick={requestClose}><Icon name="close" size={24} /></button>
+      <div className="preview-canvas">
+        <PreviewThumbnails images={collection ?? [selectedImage]} selectedIndex={previewIndex} switchPreview={switchPreview}
+          hasMore={hasMore} loadingMore={loadingMore} loadError={loadError} onLoadMore={onLoadMore} onRetryMore={onRetryMore} />
+        <div className="preview-column">
+          <div className="preview-stage">
             <Lightbox key={selectedImage.id} plugins={[Inline, Zoom]} slides={slides} className="preview-lightbox"
               carousel={{ finite: true, preload: 0, padding: 0, spacing: 0, imageFit: "contain" }} toolbar={{ buttons: [] }}
-              controller={{ ref: controller, focus: false, closeOnEscape: false, disableSwipeNavigation: true }}
-              zoom={{ ref: zoom, maxZoomPixelRatio: 2, scrollToZoom: true, zoomInMultiplier: 1.5 }}
+              controller={{ focus: false, closeOnEscape: false, disableSwipeNavigation: true }}
+              zoom={{ maxZoomPixelRatio: 2, scrollToZoom: true, zoomInMultiplier: 1.5 }}
               animation={{ fade: reduceMotion ? 0 : 140, swipe: 0, navigation: 0, zoom: reduceMotion ? 0 : 160 }}
               render={{ buttonPrev: () => null, buttonNext: () => null, buttonClose: () => null, buttonZoom: () => null,
                 slide: ({ rect }) => <PreviewPhoto key={resourceKey} image={selectedImage} rect={rect} originalStatus={originalState.status}
                   onOriginalLoaded={() => reportDisplayedOriginal("loaded")} onOriginalFailed={() => reportDisplayedOriginal("failed")} /> }}
-              on={{ zoom: ({ zoom: value }) => { setZoomLevel(value); if (value > 1.001) requestOriginal(); } }}
+              on={{ zoom: ({ zoom: value }) => { if (value > 1.001) requestOriginal(); } }}
               labels={{ Lightbox: "图片查看器", Slide: "图片", Carousel: "图片", "Photo gallery": "图片查看器" }} />
-            {total > 1 && <>
-              <button className="preview-nav-button preview-prev" aria-label="上一张" disabled={previewIndex <= 0} onClick={() => switchPreview(-1)}><Icon name="chevronLeft" size={22} /></button>
-              <button className="preview-nav-button preview-next" aria-label="下一张" disabled={previewIndex >= total - 1} onClick={() => switchPreview(1)}><Icon name="chevronRight" size={22} /></button>
-            </>}
           </div>
-          <div className="preview-bottom-bar">
-            <div className="preview-zoom-tools" role="group" aria-label="图片缩放">
-              <button className="preview-tool-button preview-zoom-icon" aria-label="缩小" disabled={zoomLevel <= 1.001} onClick={() => { zoom.current?.zoomOut(); focusImage(); }}><Icon name="zoomOut" size={18} /></button>
-              <button className="preview-tool-button" onClick={() => { zoom.current?.changeZoom(1); focusImage(); }}><Icon name="maximize" size={17} /><span>适应窗口</span></button>
-              <button className="preview-tool-button preview-original-size" aria-label="原始尺寸 100%" onClick={showOriginalSize}>100%</button>
-              <button className="preview-tool-button preview-zoom-icon" aria-label="放大" onClick={() => { requestOriginal(); zoom.current?.zoomIn(); focusImage(); }}><Icon name="zoomIn" size={18} /></button>
-              <span className="preview-zoom-value" aria-live="polite">{zoomPercent}%</span>
-              <button className={`preview-tool-button preview-original-toggle${originalState.status === "loaded" ? " is-active" : ""}${originalState.status === "failed" ? " is-error" : ""}`}
-                data-original-status={originalState.status} disabled={originalState.status === "loading" || originalState.status === "loaded"}
-                aria-busy={originalState.status === "loading"}
-                title={originalState.status === "failed" ? "原图加载失败，仍显示预览。点击重试。" : originalState.status === "idle" ? "显示原图，保持当前缩放" : originalLabels[originalState.status]}
-                onClick={() => requestOriginal(true)}>
-                <Icon name={originalState.status === "loaded" ? "check" : "image"} size={17} />
-                <span aria-live="polite">{originalLabels[originalState.status]}</span>
-              </button>
-            </div>
-            {!selectedImage.trashedAt && <div className="preview-actions" role="group" aria-label="图片操作">
-              <button className="preview-action-button preview-action-primary" onClick={edit}><Icon name="edit" size={17} /><span>继续修图</span></button>
-              <button className="preview-action-button" onClick={() => onFolder(selectedImage.id)}><Icon name="folder" size={17} /><span>加入文件夹</span></button>
-              <button className="preview-action-button" onClick={() => downloadImage(selectedImage)}><Icon name="download" size={17} /><span>下载原图</span></button>
-            </div>}
+          <div className="preview-image-actions" role="group" aria-label="图片操作">
+            <button type="button" className="preview-action" disabled={disabled} onClick={() => void regenerate()}>
+              <Icon name={regenerating ? "loader" : "refresh"} size={16}
+                className={regenerating ? "preview-spin" : undefined} /><span>再次生成</span>
+            </button>
+            <button type="button" className="preview-action" onClick={() => downloadImage(selectedImage)}>
+              <Icon name="download" size={16} /><span>下载</span>
+            </button>
+            {selectedImage.trashedAt
+              ? <button type="button" className="preview-action" onClick={() => void restoreImage()}>
+                  <Icon name="restore" size={16} /><span>复原</span>
+                </button>
+              : <button type="button" className="preview-action" onClick={() => void trashImage()}>
+                  <Icon name="trash" size={16} /><span>移入回收站</span>
+                </button>}
           </div>
+          <PromptComposer composer={composer} active className="preview-composer-area"
+            placeholder="描述你想修改的地方…" disabled={generating || !!selectedImage.trashedAt}
+            status={generating ? "正在生成新图片…" : undefined} />
         </div>
-        {detailsOpen && (
-          <aside className="preview-details" id={detailsId} aria-label="图片详细信息">
-            <h3>生成信息</h3>
-            <dl>
-              <dt>提示词</dt><dd className="preview-prompt">{selectedImage.prompt}</dd>
-              <dt>模型</dt><dd>{MODELS.find(model => model.id === selectedImage.options.modelId)?.name ?? selectedImage.options.modelId}</dd>
-              <dt>图片尺寸</dt><dd>{selectedImage.width} × {selectedImage.height} px</dd>
-              <dt>生成参数</dt><dd>{[selectedImage.options.quality, selectedImage.options.ratio, selectedImage.options.resolution].filter(Boolean).join(" · ") || "自动"}</dd>
-              <dt>生成时间</dt><dd>{new Date(selectedImage.createdAt).toLocaleString("zh-CN")}</dd>
-              <dt>所在文件夹</dt><dd>{folderNames.join(" · ") || "尚未加入文件夹"}</dd>
-            </dl>
-          </aside>
-        )}
       </div>
     </dialog>, document.body,
   );

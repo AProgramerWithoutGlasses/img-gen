@@ -16,6 +16,8 @@ import { resultElapsed } from "./result-progress";
 interface Props {
   job: Generation;
   images: ImageAsset[];
+  /** 本次会话的全部图片，详情竖栏按这个顺序翻页。 */
+  collection: ImageAsset[];
   active: boolean;
   busy: boolean;
   onPreview: PreviewImage;
@@ -218,7 +220,7 @@ function ResultSlot({ image, collection, job, index, output, active, busy, revea
       editDisabled={busy} onTrash={() => onTrash([image.id])} />}</div>;
 }
 
-export default function ResultStage({ job, images, active, busy, onPreview, onEdit, onFolder, onRestore, onTrash }: Props) {
+export default function ResultStage({ job, images, collection, active, busy, onPreview, onEdit, onFolder, onRestore, onTrash }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const previousColumns = useRef<number | undefined>(undefined);
   const liveBatch = useRef(job.status === "processing");
@@ -354,7 +356,7 @@ export default function ResultStage({ job, images, active, busy, onPreview, onEd
     <div className="result-images workbench-stage" ref={stage} aria-label="本轮生成结果" data-columns={layout?.columns}
       style={layout ? { height: stageHeight } : undefined}>
       {layout && slots.map((image, index) => <ResultSlot key={`${job.id}:${index}`}
-        image={image} collection={ordered} job={job} index={index} output={job.outputs?.find(output => output.outputIndex === index)}
+        image={image} collection={collection} job={job} index={index} output={job.outputs?.find(output => output.outputIndex === index)}
         active={active} busy={busy} reveal={liveBatch.current}
         selecting={selecting} selected={selectedIds.includes(image?.id ?? "")}
         onToggle={toggleSelected} onReadyChange={readyChanged}

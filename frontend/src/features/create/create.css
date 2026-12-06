@@ -117,6 +117,12 @@
 .dialog-upload-button {
   margin-right: 0;
 }
+.dialog-composer-status {
+  margin: 6px 4px 0;
+  color: var(--dialog-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
 .dialog-credit-anchor { margin-left: auto; }
 .dialog-button-generate { position: relative; }
 .dialog-generate-label {

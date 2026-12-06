@@ -22,7 +22,7 @@ try {
   await page.getByRole('button', { name: '登录', exact: true }).click();
   await expect(page.getByRole('button', { name: '我的账户', exact: true })).toBeVisible();
   const readState = () => page.evaluate(() => new Promise((resolve, reject) => {
-    const request = indexedDB.open('ui-studio-preview-v1', 1);
+    const request = indexedDB.open('ui-studio-preview-v2', 1);
     request.onerror = () => reject(new Error('preview database unavailable'));
     request.onsuccess = () => {
       const db = request.result;

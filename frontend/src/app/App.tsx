@@ -15,6 +15,14 @@ import type { ImageAsset, Notify, NotifyOptions, PreviewCollectionOptions, Setti
 function routeFromHash() {
   return location.hash.replace(/^#/, "") || "/create";
 }
+const sessionTurnsKey = (userId: string) => `imggen-session-turns:${userId}`;
+const sessionTurnLimit = 20;
+function readSessionTurns(userId: string): string[] {
+  try {
+    const stored = JSON.parse(localStorage.getItem(sessionTurnsKey(userId)) ?? "[]");
+    return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string") : [];
+  } catch { return []; }
+}
 function StudioApp() {
   const { data, currentUser, actions } = useStudio();
   const [route, setRoute] = useState(routeFromHash);
@@ -36,6 +44,19 @@ function StudioApp() {
   const previewEpoch = useRef(0);
   const previewRead = useRef<{ controller: AbortController; promise: Promise<ImageAsset[] | undefined> } | null>(null);
   const [previewFolder, setPreviewFolder] = useState<string[] | null>(null);
+  // 本次会话的轮次顺序：主页生成和详情里改图都追加一轮，两处共用同一份。
+  // 轮次跟着 userId 存：换账号时按新账号重读，避免子组件的首次追加被覆盖。
+  const [sessionState, setSessionState] = useState(() => ({ userId: currentUser.id, ids: readSessionTurns(currentUser.id) }));
+  const sessionIds = sessionState.userId === currentUser.id ? sessionState.ids : readSessionTurns(currentUser.id);
+  const addSessionTurn = useCallback((jobId: string) => setSessionState(previous => {
+    const ids = previous.userId === currentUser.id ? previous.ids : readSessionTurns(currentUser.id);
+    return { userId: currentUser.id, ids: ids.includes(jobId) ? ids : [...ids, jobId].slice(-sessionTurnLimit) };
+  }), [currentUser.id]);
+  useEffect(() => {
+    if (!sessionState.userId) return;
+    try { localStorage.setItem(sessionTurnsKey(sessionState.userId), JSON.stringify(sessionState.ids)); }
+    catch { /* 浏览器存储不可用时仅保留本次浏览。 */ }
+  }, [sessionState]);
   const [pendingAttachments, setPendingAttachments] = useState<ImageAsset[] | null>(
     null,
   );
@@ -187,6 +208,18 @@ function StudioApp() {
     if (target >= 0 && target < current.images.length) select(current.images);
     else if (target >= current.images.length) void loadMorePreview().then(select);
   };
+  // 详情页原地修改生成的新图直接进入当前集合末尾，并立即切到新图。
+  const selectGenerated = useCallback((images: ImageAsset[]) => {
+    if (!images.length) return;
+    setPreview(current => {
+      if (!current) return current;
+      const merged = new Map(current.images.map(image => [image.id, image]));
+      for (const image of images) merged.set(image.id, image);
+      return { ...current, images: [...merged.values()], activeId: images[0].id,
+        options: current.options ? { ...current.options,
+          total: (current.options.total ?? current.images.length) + images.length } : undefined };
+    });
+  }, []);
   const newFolder = () => {
     setFolderName("");
     setFolderError("");
@@ -242,6 +275,8 @@ function StudioApp() {
         <CreationPage
           key={currentUser.id}
           active={!isGallery && !isSettings}
+          sessionIds={sessionIds}
+          onSessionTurn={addSessionTurn}
           onPreview={openPreview}
           onFolder={setPreviewFolder}
           notify={notify}
@@ -337,10 +372,9 @@ function StudioApp() {
           total={preview.options?.total ?? preview.images.length}
           switchPreview={switchPreview}
           onClose={closePreview}
-          onFolder={(id) => setPreviewFolder([id])}
-          onAdd={image => setPendingAttachments([image])}
-          onCreate={() => navigate("/create")}
-          isGallery={isGallery}
+          notify={notify}
+          onGenerated={selectGenerated}
+          onSessionTurn={addSessionTurn}
           collection={previewImages}
           hasMore={!!preview.options?.nextCursor}
           loadingMore={preview.loading}

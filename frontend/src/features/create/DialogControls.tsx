@@ -23,6 +23,12 @@ const dismissTooltipsEvent = "dialog-dismiss-tooltips";
 let activeMenu: string | null = null;
 let dismissActiveTooltip: (() => void) | undefined;
 
+// 顶层 <dialog> 里的控件必须把浮层挂回该对话框；挂到 body 会被对话框的
+// 顶层遮住，菜单和提示看不见也点不到。
+function overlayHost(anchor: HTMLElement | null): HTMLElement {
+  return anchor?.closest("dialog[open]") ?? document.body;
+}
+
 function announceMenu(id: string) {
   activeMenu = id;
   document.dispatchEvent(new Event(dismissTooltipsEvent));
@@ -160,7 +166,7 @@ function DialogTooltip({
     >
       {text}
     </div>,
-    document.body,
+    overlayHost(anchor.current),
   );
 }
 
@@ -450,7 +456,7 @@ export function DialogSelect<T extends string>({
           </div>
         ))}
       </div>,
-      document.body,
+      overlayHost(button.current),
     );
   }
   return (
