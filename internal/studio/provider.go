@@ -38,6 +38,7 @@ var ratioPrompts = map[string]string{
 }
 var models = map[string]bool{
 	"gpt-image-2": true, "gpt-image-1.5": true, "gpt-image-2.5-sunburst": true,
+	"gpt-image-2.6-sunburst": true, "gpt-image-2.6-flare": true,
 	"gemini-3.1-flash-image": true, "gemini-3-pro-image": true,
 }
 

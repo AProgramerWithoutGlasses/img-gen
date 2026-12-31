@@ -7,6 +7,16 @@ import type { ModelId } from "../../types";
 import { formatTime, messageOf, Heading } from "./shared";
 import type { Props } from "./types";
 
+const priceOrder: ModelId[] = [
+  "gemini-3-pro-image",
+  "gemini-3.1-flash-image",
+  "gpt-image-1.5",
+  "gpt-image-2",
+  "gpt-image-2.5-sunburst",
+  "gpt-image-2.6-sunburst",
+  "gpt-image-2.6-flare",
+];
+
 export function Prices({
   notify,
   onDirtyChange,
@@ -75,21 +85,7 @@ export function Prices({
     }
   }
   const orderedModels = [...MODELS].sort(
-    (a, b) =>
-      [
-        "gemini-3-pro-image",
-        "gemini-3.1-flash-image",
-        "gpt-image-1.5",
-        "gpt-image-2",
-        "gpt-image-2.5-sunburst",
-      ].indexOf(a.id) -
-      [
-        "gemini-3-pro-image",
-        "gemini-3.1-flash-image",
-        "gpt-image-1.5",
-        "gpt-image-2",
-        "gpt-image-2.5-sunburst",
-      ].indexOf(b.id),
+    (a, b) => priceOrder.indexOf(a.id) - priceOrder.indexOf(b.id),
   );
   return (
     <>

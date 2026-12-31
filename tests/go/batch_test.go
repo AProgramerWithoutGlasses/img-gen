@@ -77,7 +77,16 @@ func TestExpandBatch(t *testing.T) {
 	Base.Mode = "generate"
 	all := []studio.ModelSelection{}
 	for model := range models {
-		all = append(all, studio.ModelSelection{Model: model, Count: 4})
+		count := maxBatchImages / len(models)
+		if len(all) < maxBatchImages%len(models) {
+			count++
+		}
+		all = append(all, studio.ModelSelection{Model: model, Count: count})
+	}
+	over := append([]studio.ModelSelection(nil), all...)
+	over[len(over)-1].Count++
+	if jobs, err := studio.ExpandBatch(Base, over); err == nil || jobs != nil {
+		t.Fatal("over-limit batch must be rejected in full")
 	}
 	if jobs, err := studio.ExpandBatch(Base, all); err != nil || len(jobs) != maxBatchImages {
 		t.Fatalf("maximum batch: %d jobs, %v", len(jobs), err)

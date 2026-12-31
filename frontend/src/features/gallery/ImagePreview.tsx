@@ -238,7 +238,7 @@ export function ImagePreview({ selectedImage, collection, previewIndex, total, s
     const attachments = generation?.attachments ?? [];
     try {
       await actions.generate(generation?.prompt ?? selectedImage.prompt, attachments,
-        normalizeOptions(generation?.options ?? selectedImage.options),
+        normalizeOptions(generation?.options ?? selectedImage.options, attachments.length > 0),
         job => track(job.id));
     } catch (error) {
       notify(error instanceof Error ? error.message : "生成失败，请重试");

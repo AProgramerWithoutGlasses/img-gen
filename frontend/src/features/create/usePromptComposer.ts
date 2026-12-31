@@ -240,7 +240,7 @@ export function usePromptComposer({ mode, baseImage, notify, resetKey, onAccepte
     try {
       // 修改模式：眼前这张图固定作为第一张底图，其余附件作为参考图。
       const payload = editing && baseImage ? [baseImage, ...attachments] : attachments;
-      const requestOptions = normalizeOptions(options);
+      const requestOptions = normalizeOptions(options, payload.length > 0);
       const accepted = await actions.generate(text, payload, requestOptions, job => onAccepted?.(job));
       onAccepted?.(accepted);
       setPrompt("");

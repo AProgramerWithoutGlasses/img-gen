@@ -6,7 +6,7 @@
 
 | 模型 | 分辨率控件 | 比例控件 | 能力边界 |
 | --- | --- | --- | --- |
-| GPT Image 2 / 1.5 / 2.5 Sunburst | 不展示；不展示质量档位 | 自动、1:1、16:9、9:16、3:2 | 比例只写入提示词，不能承诺固定输出尺寸 |
+| GPT Image 2 / 1.5 / 2.5 Sunburst / 2.6 Sunburst / 2.6 Flare | 不展示；不展示质量档位 | 自动、1:1、16:9、9:16、3:2 | 比例只写入提示词，不能承诺固定输出尺寸 |
 | Gemini 3.1 Flash Image | 0.5K、1K、2K、4K（0.5K 发为512） | 自动、21:9、16:9、4:3、1:1、9:16 | 仅按渠道已探测范围使用，不泛化到任意组合 |
 | Gemini 3 Pro Image | 同上 | 自动、1:1、9:16、16:9 | 存在映射到Flash的实测证据，不宣称真实Pro能力 |
 
@@ -17,7 +17,7 @@
 | 接口 | 行为 |
 | --- | --- |
 | POST /api/auth/register | 公开注册，仅接收 username/password；用户名沿用3–32位现有格式，密码8–128 UTF-8字节；固定启用的普通用户、初始0积分，重名409，额外角色／余额字段拒绝。按访客限流并限制密码计算并发，仅信任本机反代覆盖的单一合法X-Real-IP；注册成功后通过原登录接口建立会话，不自动重试注册 |
-| GET /api/studio/models | 五模型的现有界面选项，保持控件范围；表示可提交参数，不是逐项上游实测认证 |
+| GET /api/studio/models | 七款模型的界面选项，保持控件范围；表示可提交参数，不是逐项上游实测认证 |
 | GET /api/studio/state | 默认保留完整历史兼容协议，按需用于请求／积分历史；普通用户仅自己的资料和资源，管理员可读取请求记录需要的全部记录；不含密码和图片二进制 |
 | GET /api/studio/state?view=workspace | 日常启动与轮询：当前用户最近10个完整批次及仍在排队／运行的批次，附 imageSummary.total/folderCounts；watch可携最多100个批次ID，跟踪已知旧任务至终态，仍严格校验归属 |
 | GET /api/studio/images | 当前用户图片分页：limit缺省50、最大50，cursor为不透明稳定游标，folderId可为all／unfiled／自有文件夹ID；返回images、完整total、可选nextCursor。只读取该页命中批次的元数据，不读取图片二进制 |
@@ -52,6 +52,7 @@ Generation新增兼容字段 `outputs`，每项为 `{outputIndex,status,startedA
 
 新版接口独立校验现有前端选项，不套用旧接口的16:9/default组合白名单。旧/api/jobs保留协议和验证，未删除探测报告或测试。
 
+- GPT Image 2.6S 和 2.6F 分别使用 `gpt-image-2.6-sunburst` 和 `gpt-image-2.6-flare`，独立定价。两者均列在 Qiso 的模型列表中，沿用 GPT 文生图和编辑协议。下述 11 月的渠道报告不覆盖这两款模型。
 - 当前GPT不提供质量和分辨率控件，生成请求不发送这些无效档位；比例写入提示词，“自动”不生成比例限制。代码中保留的quality/size映射实现不代表当前界面开放这些参数。
 - Gemini使用generationConfig.imageConfig.aspectRatio/imageSize，0.5K映射为512。保留原生返回thought过滤，不走会混入草稿的Chat转换接口。不混淆quality与reasoning，也不额外发送reasoning字段。
 - [Qiso-生图参数链路验证-2026-11-05.md](providers/qiso/Qiso-生图参数链路验证-2026-11-05.md) 已证明Flash部分比例及512/1K/2K/4K组合；Pro名称存在映射到Flash的证据。其余比例和六图编辑仅完成本地协议验证。

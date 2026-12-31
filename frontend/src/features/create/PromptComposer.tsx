@@ -10,6 +10,8 @@ const dialogModelNames: Record<string, string> = {
   "gpt-image-2": "GPT Image 2",
   "gpt-image-1.5": "GPT Image 1.5",
   "gpt-image-2.5-sunburst": "GPT Image 2.5S",
+  "gpt-image-2.6-sunburst": "GPT Image 2.6S",
+  "gpt-image-2.6-flare": "GPT Image 2.6F",
   "gemini-3.1-flash-image": "Gemini Image 3.1F",
   "gemini-3-pro-image": "Gemini Image 3Pro",
 };
@@ -38,8 +40,7 @@ export default function PromptComposer({
   const composing = useRef(false);
   const model = MODELS.find(item => item.id === composer.options.modelId) ?? MODELS[0];
   const blocked = composer.saving || composer.uploading || disabled;
-  // 主页加了参考图后比例跟着图走；详情里是改图，所有参数都开放。
-  const parametersLocked = !composer.editing && composer.attachmentItems.length > 0;
+  const parametersLocked = composer.editing || composer.attachmentItems.length > 0;
   const suppressTooltips = !active || openMenu !== null;
 
   useLayoutEffect(() => {

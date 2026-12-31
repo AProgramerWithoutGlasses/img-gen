@@ -201,7 +201,9 @@ export async function verifyDialog({ page, screenshot }) {
     await chooseDialogOption(page, creation.getByRole("combobox", { name: "生成数量", exact: true }), "1张");
     const aliases = [
       ["gpt-image-2", "GPT Image 2"], ["gpt-image-1.5", "GPT Image 1.5"],
-      ["gpt-image-2.5-sunburst", "GPT Image 2.5S"], ["gemini-3.1-flash-image", "Gemini Image 3.1F"],
+      ["gpt-image-2.5-sunburst", "GPT Image 2.5S"],
+      ["gpt-image-2.6-sunburst", "GPT Image 2.6S"], ["gpt-image-2.6-flare", "GPT Image 2.6F"],
+      ["gemini-3.1-flash-image", "Gemini Image 3.1F"],
       ["gemini-3-pro-image", "Gemini Image 3Pro"],
     ];
     for (const [id, label] of aliases) {

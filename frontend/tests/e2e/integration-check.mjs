@@ -61,8 +61,26 @@ try {
   await expect(estimate).toHaveText('1');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await shot('01-authenticated');
+  const model = creation.getByRole('combobox', { name: '模型', exact: true });
+  await model.click();
+  await expect(page.getByRole('option', { name: 'GPT Image 2.6F', exact: true })).toBeVisible();
+  await expect(page.getByRole('listbox')).toHaveCSS('opacity', '1');
+  await shot('gpt-image-models');
+  await page.getByRole('option', { name: 'GPT Image 2.6S', exact: true }).click();
+  await expect(model).toHaveText('GPT Image 2.6S');
+  await expect(estimate).toHaveText('1');
+  await chooseDialogOption(page, model, 'GPT Image 2.6F');
+  await expect(estimate).toHaveText('1');
+  await creation.locator('.result-open').first().click({ timeout: 15000 });
+  const edit = page.locator('.preview-composer-area');
+  await expect(edit).toHaveCSS('opacity', '1');
+  await expect(edit.getByRole('combobox', { name: '模型', exact: true })).toHaveText('GPT Image 2.6F');
+  await expect(edit.getByRole('combobox', { name: '图像比例', exact: true })).toHaveCount(0);
+  await shot('gpt-image-edit');
+  await page.keyboard.press('Escape');
+  await expect(edit).not.toBeVisible();
   const before = await creation.getByTestId('generation-turn').evaluateAll(nodes => nodes[0]?.getAttribute('data-generation-id') ?? null);
-  await chooseDialogOption(page, creation.getByRole('combobox', { name: '模型', exact: true }), 'Gemini Image 3.1F');
+  await chooseDialogOption(page, model, 'Gemini Image 3.1F');
   await chooseDialogOption(page, creation.getByRole('combobox', { name: '清晰度', exact: true }), '0.5K');
   await chooseDialogOption(page, creation.getByRole('combobox', { name: '图像比例', exact: true }), '21:9');
   await expect(count, 'Changing model and resolution must preserve the default single-image count').toHaveText('1张');
@@ -205,6 +223,10 @@ try {
   await page.getByRole('button', { name: '我的账户', exact: true }).click();
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByRole('button', { name: '模型价格', exact: true }).click();
+  for (const variant of ['Sunburst', 'Flare']) {
+    await expect(page.getByRole('spinbutton', { name: `GPT Image 2.6 ${variant} 单张积分`, exact: true })).toHaveValue('1');
+  }
+  await shot('gpt-image-prices');
   const price = page.getByRole('spinbutton', { name: 'GPT Image 2 单张积分', exact: true });
   await price.fill('3');
   // A second operator updates the price after this form has captured its version.

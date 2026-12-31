@@ -33,6 +33,20 @@ export let MODELS: ModelConfig[] = [
     ratios: gptRatios,
   },
   {
+    id: "gpt-image-2.6-sunburst",
+    name: "GPT Image 2.6 Sunburst",
+    qualities: [],
+    resolutions: [],
+    ratios: gptRatios,
+  },
+  {
+    id: "gpt-image-2.6-flare",
+    name: "GPT Image 2.6 Flare",
+    qualities: [],
+    resolutions: [],
+    ratios: gptRatios,
+  },
+  {
     id: "gemini-3.1-flash-image",
     name: "Gemini 3.1 Flash Image",
     qualities: [],
@@ -56,11 +70,13 @@ export function setModels(models: ModelConfig[]) {
   if (!models.length) throw new Error("服务端未提供可用模型");
   MODELS = models;
 }
-export function normalizeOptions(options: GenerationOptions): GenerationOptions {
+export function normalizeOptions(options: GenerationOptions, hasImages = false): GenerationOptions {
   const model = MODELS.find((m) => m.id === options.modelId) ?? MODELS[0];
+  const count = Math.max(1, Math.min(4, Math.trunc(options.count) || 1));
+  if (hasImages) return { modelId: model.id, count, ratio: "自动" };
   return {
     modelId: model.id,
-    count: Math.max(1, Math.min(4, Math.trunc(options.count) || 1)),
+    count,
     ratio: model.ratios.includes(options.ratio) ? options.ratio : model.ratios[0],
     quality: model.qualities.includes(options.quality ?? "")
       ? options.quality

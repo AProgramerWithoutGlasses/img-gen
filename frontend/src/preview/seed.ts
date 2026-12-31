@@ -1,4 +1,4 @@
-import { DEFAULT_OPTIONS, MODELS } from "../config/models";
+import { DEFAULT_OPTIONS } from "../config/models";
 import type { ImageAsset, StudioData } from "../types";
 
 // 预览用真实成图样例（public/seed 下本地文件），让信息流看到接近上线观感。
@@ -106,9 +106,15 @@ export function createSeed(): StudioData {
       },
     ],
     currentUserId: "",
-    prices: Object.fromEntries(
-      MODELS.map((m, i) => [m.id, [2, 2, 3, 1, 1][i]]),
-    ) as StudioData["prices"],
+    prices: {
+      "gpt-image-2": 2,
+      "gpt-image-1.5": 2,
+      "gpt-image-2.5-sunburst": 3,
+      "gpt-image-2.6-sunburst": 1,
+      "gpt-image-2.6-flare": 1,
+      "gemini-3.1-flash-image": 1,
+      "gemini-3-pro-image": 1,
+    },
     priceUpdatedAt: {},
     preferences: { theme: "dark", enterToSend: false },
   };

@@ -32,6 +32,8 @@ func studioModels() []map[string]any {
 		{"id": "gpt-image-2", "name": "GPT Image 2", "qualities": []string{}, "resolutions": []string{}, "ratios": gptRatios},
 		{"id": "gpt-image-1.5", "name": "GPT Image 1.5", "qualities": []string{}, "resolutions": []string{}, "ratios": gptRatios},
 		{"id": "gpt-image-2.5-sunburst", "name": "GPT Image 2.5 Sunburst", "qualities": []string{}, "resolutions": []string{}, "ratios": gptRatios},
+		{"id": "gpt-image-2.6-sunburst", "name": "GPT Image 2.6 Sunburst", "qualities": []string{}, "resolutions": []string{}, "ratios": gptRatios},
+		{"id": "gpt-image-2.6-flare", "name": "GPT Image 2.6 Flare", "qualities": []string{}, "resolutions": []string{}, "ratios": gptRatios},
 		{"id": "gemini-3.1-flash-image", "name": "Gemini 3.1 Flash Image", "qualities": []string{}, "resolutions": []string{"0.5K", "1K", "2K", "4K"}, "ratios": geminiRatios},
 		{"id": "gemini-3-pro-image", "name": "Gemini 3 Pro Image", "qualities": []string{}, "resolutions": []string{"0.5K", "1K", "2K", "4K"}, "ratios": []string{"自动", "1:1", "9:16", "16:9"}},
 	}

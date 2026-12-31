@@ -2,6 +2,8 @@ export type ModelId =
   | "gpt-image-2"
   | "gpt-image-1.5"
   | "gpt-image-2.5-sunburst"
+  | "gpt-image-2.6-sunburst"
+  | "gpt-image-2.6-flare"
   | "gemini-3.1-flash-image"
   | "gemini-3-pro-image";
 export type Theme = "light" | "dark" | "system";
